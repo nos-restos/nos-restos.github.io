@@ -15,7 +15,7 @@
 
   const CFG = window.RESTOS_CONFIG || {};
   const CLOUD = Boolean(CFG.supabaseUrl && CFG.supabaseKey);
-  const VERSION = '3';
+  const VERSION = '4';
   const CENTRE = [43.6108, 3.8767];
 
   const CRITERES = [
@@ -233,7 +233,7 @@
   const S = {
     db: { restos: [], visites: [], avis: [], photos: [], reglages: [] },
     urls: {},
-    ui: { tri: 'general', cuisine: '', recherche: '', qui: 'nous', critere: 'general', editGoogle: null },
+    ui: { tri: 'general', cuisine: '', recherche: '', qui: 'nous', critere: 'general' },
     form: null,
     erreur: null
   };
@@ -483,13 +483,14 @@
     <div class="fiche">
       <h1 class="fiche-nom">${esc(r.nom)}</h1>
       <div class="meta">${metaResto(r, false)}</div>
-      ${r.adresse ? `<a class="adresse" href="${maps}" target="_blank" rel="noopener">${ic('epingle', 16)}<span>${esc(r.adresse)}</span></a>` : `<a class="adresse" href="${maps}" target="_blank" rel="noopener">${ic('lien', 16)}<span>Voir sur Google Maps</span></a>`}
+      <div class="ligne-adresse">
+        ${r.adresse ? `<span class="adresse">${ic('epingle', 16)}<span>${esc(r.adresse)}</span></span>` : '<span></span>'}
+        <a class="btn contour petit" href="${maps}" target="_blank" rel="noopener">${ic('lien', 15)} Google Maps</a>
+      </div>
       <div class="stats">
         <div class="stat aurelien"><span class="stat-nom"><i></i>Aurélien</span><b>${f1(notePers(id, 'aurelien'))}</b></div>
         <div class="stat enola"><span class="stat-nom"><i></i>Enola</span><b>${f1(notePers(id, 'enola'))}</b></div>
-        ${S.ui.editGoogle === id
-          ? `<form class="stat google edition" data-form="google"><span class="stat-nom">${etoilePleine(12)}Google</span><input name="note" inputmode="decimal" value="${estNb(r.note_google) ? fn(r.note_google) : ''}" placeholder="4,5" autofocus><button class="mini-ok" aria-label="Valider">${ic('check', 16)}</button></form>`
-          : `<button class="stat google" data-act="edit-google" data-id="${id}"><span class="stat-nom">${etoilePleine(12)}Google</span><b>${estNb(r.note_google) ? f1(r.note_google) : '<em>+ note</em>'}</b></button>`}
+        <div class="stat google"><span class="stat-nom">${etoilePleine(12)}Google</span><b>${estNb(r.note_google) ? f1(r.note_google) : '–'}</b></div>
       </div>
       ${estNb(pm) || r.a_tester_note ? `<div class="infos-sup">
         ${estNb(pm) ? `<div><span>Prix moyen / personne</span><b>${euros(pm)}</b></div>` : ''}
@@ -719,10 +720,8 @@
         <button type="button" class="seg ${f.statut === 'a-tester' ? 'actif' : ''}" data-act="statut" data-v="a-tester">À tester</button>
       </div>` : ''}
       <label class="champ">Nom<input type="text" name="nom" value="${esc(f.nom)}" placeholder="Chez Paulette" required></label>
-      <div class="champ-google">
-        <label class="champ">Note Google<span class="saisie-google">${etoilePleine(18)}<input type="text" inputmode="decimal" name="note_google" value="${esc(f.note_google)}" placeholder="4,5"><small>/ 5</small></span></label>
-        <a class="btn contour petit" href="${maps}" target="_blank" rel="noopener" data-lien-maps>${ic('lien', 15)} Voir sur Maps</a>
-      </div>
+      <label class="champ"><span class="champ-tete">Note Google<a class="lien-maps" href="${maps}" target="_blank" rel="noopener" data-lien-maps>${ic('lien', 14)} Voir sur Maps</a></span>
+        <span class="saisie-google">${etoilePleine(18)}<input type="text" inputmode="decimal" name="note_google" value="${esc(f.note_google)}" placeholder="4,5"><small>/ 5</small></span></label>
       <label class="champ">Adresse<input type="text" name="adresse" value="${esc(f.adresse)}" placeholder="12 rue de l'Université" autocomplete="off" data-adresse></label>
       <div class="suggestions" data-suggestions></div>
       ${estNb(f.lat) ? `<p class="aide ok">${ic('epingle', 14)} Placé sur la carte</p>` : ''}
@@ -898,7 +897,6 @@
       case 'reglages': html = vueReglages(); break;
       default: html = vueTestes();
     }
-    if (m[0] !== 'resto') S.ui.editGoogle = null;
     app.innerHTML = `<main class="ecran ecran-${m[0] || 'testes'}">${html}</main>`;
     if (!['avis', 'nouveau', 'modifier'].includes(m[0])) S.form = null;
     const auto = $('[autofocus]');
@@ -976,7 +974,6 @@
       case 'critere': S.ui.critere = el.dataset.v; afficher(); break;
       case 'cuisine': S.ui.cuisine = el.dataset.v; afficher(); break;
       case 'agrandir': agrandir(el.dataset.src, el.dataset.legende); break;
-      case 'edit-google': S.ui.editGoogle = el.dataset.id; afficher(); break;
       case 'pas-pris': f.notes[el.dataset.k] = null; majCritere(el.dataset.k); break;
       case 'retirer-photo': f.aRetirer.push(el.dataset.id); reafficherForm(); break;
       case 'retirer-etape': { const s = f.etapes[el.dataset.k]; if (s.nouvelle) { URL.revokeObjectURL(s.nouvelle.url); s.nouvelle = null; } else if (s.photoId) { f.aRetirer.push(s.photoId); s.photoId = null; } reafficherForm(); break; }
@@ -1070,12 +1067,6 @@
     e.preventDefault();
     if (type === 'avis') await enregistrerAvis(form);
     if (type === 'resto') await enregistrerResto(form);
-    if (type === 'google') {
-      const r = resto(S.ui.editGoogle);
-      const n = lireNombre(form.note.value);
-      if (form.note.value.trim() && (n == null || n < 0 || n > 5)) { toast('La note Google va de 0 à 5'); return; }
-      try { await Store.enregistrer('restos', nettoyerResto(Object.assign({}, r, { note_google: n }))); S.ui.editGoogle = null; await recharger(); afficher(); } catch (er) { toast('Enregistrement impossible'); }
-    }
     if (type === 'coefs') {
       const v = {};
       CRITERES.forEach((c) => { const n = lireNombre(form[c.k].value); v[c.k] = n != null && n >= 0 ? n : COEFS_DEFAUT[c.k]; });
