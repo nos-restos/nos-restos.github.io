@@ -2,13 +2,13 @@
 // disponible si le réseau coupe. Les données viennent toujours de Supabase.
 // Réseau d'abord, pour que chaque mise à jour arrive tout de suite.
 // À chaque publication : changer CACHE et les ?v= (ici et dans index.html).
-const CACHE = 'restos-v4';
+const CACHE = 'restos-v5';
 const FILES = [
   './',
   'index.html',
-  'styles.css?v=4',
-  'app.js?v=4',
-  'config.js?v=4',
+  'styles.css?v=5',
+  'app.js?v=5',
+  'config.js?v=5',
   'manifest.webmanifest',
   'icons/logo.svg'
 ];

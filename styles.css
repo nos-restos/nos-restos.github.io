@@ -101,7 +101,9 @@ h2 { font-size: 19px; font-weight: 700; }
 .ligne-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ligne-corps .nom { font-size: 16px; }
 .pourquoi { font-size: 13px; color: var(--encre-2); margin-top: 4px; }
-.g-mini { display: inline-flex; align-items: center; gap: 3px; font-size: 14px; font-weight: 700; }
+.g-mini { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 1px; font-size: 14px; font-weight: 700; }
+.g-mini > span { display: inline-flex; align-items: center; gap: 3px; }
+.g-mini small { font-size: 11px; font-weight: 600; color: var(--encre-3); white-space: nowrap; }
 .ligne-tester .btn { align-self: stretch; }
 .ligne-top { padding: 10px 14px 10px 10px; border-radius: var(--r-carte); background: #fff; box-shadow: var(--ombre); }
 .rang { width: 26px; text-align: center; font-weight: 800; font-size: 15px; color: var(--encre-3); flex-shrink: 0; }
@@ -151,6 +153,7 @@ h2 { font-size: 19px; font-weight: 700; }
 .stat-nom { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--encre-2); }
 .stat-nom i { width: 8px; height: 8px; border-radius: 50%; }
 .stat b { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+.stat-sous { font-size: 11px; font-weight: 600; color: var(--encre-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stat b em { font-style: normal; font-size: 15px; font-weight: 700; color: var(--encre-3); }
 .stat.aurelien { background: var(--aurelien-fond); }
 .stat.aurelien i { background: var(--aurelien); }

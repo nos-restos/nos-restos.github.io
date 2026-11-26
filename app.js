@@ -15,7 +15,7 @@
 
   const CFG = window.RESTOS_CONFIG || {};
   const CLOUD = Boolean(CFG.supabaseUrl && CFG.supabaseKey);
-  const VERSION = '4';
+  const VERSION = '5';
   const CENTRE = [43.6108, 3.8767];
 
   const CRITERES = [
@@ -72,6 +72,7 @@
   const estNb = (v) => typeof v === 'number' && isFinite(v);
   const moy = (arr) => { const v = arr.filter(estNb); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const f1 = (n) => (estNb(n) ? (Math.round(n * 10) / 10).toFixed(1).replace('.', ',') : '–');
+  const nbAvis = (n) => (estNb(n) ? n.toLocaleString('fr-FR') + ' avis' : '');
   const fn = (n) => (estNb(n) ? String(n).replace('.', ',') : '–');
   const euros = (n) => (estNb(n) ? (Math.round(n * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €' : '–');
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2));
@@ -119,7 +120,7 @@
    * ================================================================ */
 
   const Demo = {
-    cle: 'restos.demo.v4',
+    cle: 'restos.demo.v5',
     db: null,
     async init() {
       localStorage.removeItem('restos.demo.v1'); localStorage.removeItem('restos.demo.v2'); localStorage.removeItem('restos.demo.v3');
@@ -193,7 +194,7 @@
       const db = {};
       res.forEach((r, i) => { if (r.error) throw r.error; db[tables[i]] = r.data || []; });
       db.avis.forEach((a) => { a.notes = a.notes || {}; a.plats = a.plats || {}; if (a.prix != null) a.prix = Number(a.prix); });
-      db.restos.forEach((r) => { if (r.note_google != null) r.note_google = Number(r.note_google); });
+      db.restos.forEach((r) => { if (r.note_google != null) r.note_google = Number(r.note_google); if (r.nb_avis_google != null) r.nb_avis_google = Number(r.nb_avis_google); });
       return db;
     },
     async enregistrer(table, ligne) {
@@ -384,7 +385,7 @@
             <div class="meta">${metaResto(r, false)}</div>
             ${r.a_tester_note ? `<div class="pourquoi">${esc(r.a_tester_note)}</div>` : ''}
           </div>
-          ${estNb(r.note_google) ? `<span class="g-mini">${etoilePleine(13)}${f1(r.note_google)}</span>` : ''}
+          ${estNb(r.note_google) ? `<span class="g-mini"><span>${etoilePleine(13)}${f1(r.note_google)}</span>${estNb(r.nb_avis_google) ? `<small>${nbAvis(r.nb_avis_google)}</small>` : ''}</span>` : ''}
         </a>
         <a class="btn contour petit" href="#/avis/nouveau/${r.id}">${ic('check', 16)} On l'a testé</a>
       </div>`).join('')}</div>`
@@ -490,7 +491,7 @@
       <div class="stats">
         <div class="stat aurelien"><span class="stat-nom"><i></i>Aurélien</span><b>${f1(notePers(id, 'aurelien'))}</b></div>
         <div class="stat enola"><span class="stat-nom"><i></i>Enola</span><b>${f1(notePers(id, 'enola'))}</b></div>
-        <div class="stat google"><span class="stat-nom">${etoilePleine(12)}Google</span><b>${estNb(r.note_google) ? f1(r.note_google) : '–'}</b></div>
+        <div class="stat google"><span class="stat-nom">${etoilePleine(12)}Google</span><b>${estNb(r.note_google) ? f1(r.note_google) : '–'}</b>${estNb(r.nb_avis_google) ? `<small class="stat-sous">${nbAvis(r.nb_avis_google)}</small>` : ''}</div>
       </div>
       ${estNb(pm) || r.a_tester_note ? `<div class="infos-sup">
         ${estNb(pm) ? `<div><span>Prix moyen / personne</span><b>${euros(pm)}</b></div>` : ''}
@@ -605,7 +606,7 @@
       return `<div class="critere ${a ? '' : 'non-note'}" data-k="${cr.k}">
         <div class="critere-tete"><span>${esc(cr.t)}</span><span class="valeur" data-valeur>${a ? fn(v) : 'pas noté'}</span></div>
         <div class="critere-ctrl">
-          <input type="range" min="0" max="10" step="0.5" value="${a ? v : 5}" data-note="${cr.k}" aria-label="${esc(cr.t)}" style="--pc:${(a ? v : 5) * 10}%">
+          <input type="range" min="0" max="5" step="0.5" value="${a ? v : 2.5}" data-note="${cr.k}" aria-label="${esc(cr.t)}" style="--pc:${(a ? v : 2.5) * 20}%">
           <button type="button" class="pas-pris ${a ? '' : 'actif'}" data-act="pas-pris" data-k="${cr.k}">Pas pris</button>
         </div>
       </div>`;
@@ -621,7 +622,7 @@
       </div>
       <div class="section">
         <div class="section-tete"><h2>Les notes</h2><span class="ma-moyenne">Moyenne <b data-moyenne>${f1(noteAvis({ notes: f.notes }))}</b></span></div>
-        <p class="aide">Sur 10. « Pas pris » : le critère ne compte pas.</p>
+        <p class="aide">Sur 5, demi-points possibles. « Pas pris » : le critère ne compte pas.</p>
         ${CRITERES.map(ligne).join('')}
       </div>
       <div class="section">
@@ -700,8 +701,8 @@
   function ouvrirFormResto(id, tester) {
     const r = id ? resto(id) : null;
     S.form = r
-      ? { type: 'resto', id: r.id, nom: r.nom, adresse: r.adresse || '', cuisine: r.cuisine || '', quartier: r.quartier || '', lat: r.lat, lng: r.lng, note_google: estNb(r.note_google) ? fn(r.note_google) : '', a_tester_note: r.a_tester_note || '', photo: r.photo || null, nouvellePhoto: null, statut: null }
-      : { type: 'resto', id: null, nom: '', adresse: '', cuisine: '', quartier: '', lat: null, lng: null, note_google: '', a_tester_note: '', photo: null, nouvellePhoto: null, statut: tester ? 'a-tester' : 'teste' };
+      ? { type: 'resto', id: r.id, nom: r.nom, adresse: r.adresse || '', cuisine: r.cuisine || '', quartier: r.quartier || '', lat: r.lat, lng: r.lng, note_google: estNb(r.note_google) ? fn(r.note_google) : '', nb_avis_google: estNb(r.nb_avis_google) ? String(r.nb_avis_google) : '', a_tester_note: r.a_tester_note || '', photo: r.photo || null, nouvellePhoto: null, statut: null }
+      : { type: 'resto', id: null, nom: '', adresse: '', cuisine: '', quartier: '', lat: null, lng: null, note_google: '', nb_avis_google: '', a_tester_note: '', photo: null, nouvellePhoto: null, statut: tester ? 'a-tester' : 'teste' };
   }
 
   function vueRestoForm() {
@@ -722,6 +723,7 @@
       <label class="champ">Nom<input type="text" name="nom" value="${esc(f.nom)}" placeholder="Chez Paulette" required></label>
       <label class="champ"><span class="champ-tete">Note Google<a class="lien-maps" href="${maps}" target="_blank" rel="noopener" data-lien-maps>${ic('lien', 14)} Voir sur Maps</a></span>
         <span class="saisie-google">${etoilePleine(18)}<input type="text" inputmode="decimal" name="note_google" value="${esc(f.note_google)}" placeholder="4,5"><small>/ 5</small></span></label>
+      <label class="champ">Nombre d'avis Google<input type="text" inputmode="numeric" name="nb_avis_google" value="${esc(f.nb_avis_google)}" placeholder="1 250"></label>
       <label class="champ">Adresse<input type="text" name="adresse" value="${esc(f.adresse)}" placeholder="12 rue de l'Université" autocomplete="off" data-adresse></label>
       <div class="suggestions" data-suggestions></div>
       ${estNb(f.lat) ? `<p class="aide ok">${ic('epingle', 14)} Placé sur la carte</p>` : ''}
@@ -741,11 +743,11 @@
   function lireChampsResto(form) {
     const f = S.form;
     if (!form) return;
-    ['nom', 'adresse', 'cuisine', 'quartier', 'note_google', 'a_tester_note'].forEach((k) => { if (form[k]) f[k] = form[k].value.trim(); });
+    ['nom', 'adresse', 'cuisine', 'quartier', 'note_google', 'nb_avis_google', 'a_tester_note'].forEach((k) => { if (form[k]) f[k] = form[k].value.trim(); });
   }
 
   function nettoyerResto(r) {
-    return { id: r.id, nom: r.nom, adresse: r.adresse || null, cuisine: r.cuisine || null, quartier: r.quartier || null, lat: estNb(r.lat) ? r.lat : null, lng: estNb(r.lng) ? r.lng : null, note_google: estNb(r.note_google) ? r.note_google : null, a_tester_note: r.a_tester_note || null, photo: r.photo || null, cree_par: r.cree_par || moi(), cree_le: r.cree_le || new Date().toISOString() };
+    return { id: r.id, nom: r.nom, adresse: r.adresse || null, cuisine: r.cuisine || null, quartier: r.quartier || null, lat: estNb(r.lat) ? r.lat : null, lng: estNb(r.lng) ? r.lng : null, note_google: estNb(r.note_google) ? r.note_google : null, nb_avis_google: estNb(r.nb_avis_google) ? r.nb_avis_google : null, a_tester_note: r.a_tester_note || null, photo: r.photo || null, cree_par: r.cree_par || moi(), cree_le: r.cree_le || new Date().toISOString() };
   }
 
   async function enregistrerResto(form) {
@@ -755,6 +757,8 @@
     if (!f.nom) { err.textContent = 'Indique le nom du resto.'; return; }
     const ng = lireNombre(f.note_google);
     if (f.note_google && (ng == null || ng < 0 || ng > 5)) { err.textContent = 'La note Google va de 0 à 5 (par exemple 4,5).'; return; }
+    const na = lireNombre(f.nb_avis_google);
+    if (f.nb_avis_google && (na == null || na < 0 || na % 1)) { err.textContent = "Le nombre d'avis Google est un nombre entier (par exemple 1 250)."; return; }
     const btn = $('button[type=submit]', form);
     btn.disabled = true; btn.textContent = 'Enregistrement…';
     try {
@@ -771,7 +775,7 @@
         URL.revokeObjectURL(f.nouvellePhoto.url);
       }
       if (ancien && ancien.photo && ancien.photo !== photo) await Store.retirerPhotos([ancien.photo]);
-      const ligne = nettoyerResto(Object.assign({}, ancien || {}, { id, nom: f.nom, adresse: f.adresse, cuisine: f.cuisine, quartier: f.quartier, lat: f.lat, lng: f.lng, note_google: ng, a_tester_note: f.statut === 'teste' ? null : f.a_tester_note, photo }));
+      const ligne = nettoyerResto(Object.assign({}, ancien || {}, { id, nom: f.nom, adresse: f.adresse, cuisine: f.cuisine, quartier: f.quartier, lat: f.lat, lng: f.lng, note_google: ng, nb_avis_google: na, a_tester_note: f.statut === 'teste' ? null : f.a_tester_note, photo }));
       await Store.enregistrer('restos', ligne);
       const statut = f.statut;
       S.form = null;
@@ -830,11 +834,11 @@
   }
 
   function exporter() {
-    const lignes = [['Resto', 'Cuisine', 'Quartier', 'Note Google', 'Date', 'Personne', ...ETAPES.map((e) => e.t + ' pris'), ...CRITERES.map((c) => c.t), 'Moyenne', 'Prix', 'Commentaire']];
+    const lignes = [['Resto', 'Cuisine', 'Quartier', 'Note Google', 'Avis Google', 'Date', 'Personne', ...ETAPES.map((e) => e.t + ' pris'), ...CRITERES.map((c) => c.t), 'Moyenne', 'Prix', 'Commentaire']];
     S.db.visites.slice().sort((a, b) => (a.date < b.date ? -1 : 1)).forEach((v) => {
       const r = resto(v.resto_id) || {};
       avisDe(v.id).forEach((a) => {
-        lignes.push([r.nom, r.cuisine, r.quartier, estNb(r.note_google) ? fn(r.note_google) : '', v.date, NOMS[a.personne], ...ETAPES.map((e) => (a.plats || {})[e.k] || ''), ...CRITERES.map((c) => fn(a.notes[c.k]).replace('–', '')), f1(noteAvis(a)), estNb(a.prix) ? fn(a.prix) : '', a.commentaire || '']);
+        lignes.push([r.nom, r.cuisine, r.quartier, estNb(r.note_google) ? fn(r.note_google) : '', estNb(r.nb_avis_google) ? r.nb_avis_google : '', v.date, NOMS[a.personne], ...ETAPES.map((e) => (a.plats || {})[e.k] || ''), ...CRITERES.map((c) => fn(a.notes[c.k]).replace('–', '')), f1(noteAvis(a)), estNb(a.prix) ? fn(a.prix) : '', a.commentaire || '']);
       });
     });
     const csv = '﻿' + lignes.map((l) => l.map((x) => `"${String(x == null ? '' : x).replace(/"/g, '""')}"`).join(';')).join('\r\n');
@@ -947,7 +951,7 @@
     $('[data-valeur]', bloc).textContent = a ? fn(v) : 'pas noté';
     $('[data-act="pas-pris"]', bloc).classList.toggle('actif', !a);
     const curseur = $('input[type=range]', bloc);
-    curseur.style.setProperty('--pc', `${Number(curseur.value) * 10}%`);
+    curseur.style.setProperty('--pc', `${Number(curseur.value) * 20}%`);
     const m = $('[data-moyenne]');
     if (m) m.textContent = f1(noteAvis({ notes: S.form.notes }));
   }
@@ -1086,11 +1090,11 @@
    * ================================================================ */
 
   // Liste Google Maps « Resto à tester » d'Enola, relevée le 26/11/2026 (copie de donnees/liste-google-maps-a-tester.json)
-  const A_TESTER_GOOGLE = [{"nom":"Restaurant Géorgien - TIFLIS","cuisine":"Géorgien","quartier":null,"adresse":"2 Place de Strasbourg, 34000 Montpellier","lat":43.60332,"lng":3.880008,"note_google":5,"a_tester_note":"Liste Google Maps d'Enola · Fermé temporairement d'après Google (26/11/2026)","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:00:00Z"},{"nom":"Sebiche Smash Burgers","cuisine":"Burger","quartier":null,"adresse":"23 Rue du Faubourg de la Saunerie, 34000 Montpellier","lat":43.6055017,"lng":3.8754049,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:01:00Z"},{"nom":"FRICACCIA : Italian Street Food","cuisine":"Italien","quartier":"Écusson","adresse":"16 Rue des Étuves, 34000 Montpellier","lat":43.6075747,"lng":3.8776894,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:02:00Z"},{"nom":"BERLINPINPIN Kebab Doner","cuisine":"Kebab","quartier":"Gambetta","adresse":"28 Cours Gambetta, 34000 Montpellier","lat":43.6071866,"lng":3.8710941,"note_google":4.6,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:03:00Z"},{"nom":"Le Bloléquin Restaurant Ivoirien","cuisine":"Africain","quartier":"Écusson","adresse":"35 Rue Saint-Guilhem, 34000 Montpellier","lat":43.6088565,"lng":3.8740666,"note_google":4.6,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:04:00Z"},{"nom":"Restaurant ASA","cuisine":null,"quartier":"Arceaux","adresse":"6 Boulevard des Arceaux, 34000 Montpellier","lat":43.6118723,"lng":3.8660545,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:05:00Z"},{"nom":"NITO GELATO","cuisine":"Glacier","quartier":"Écusson","adresse":"47 Rue Saint-Guilhem, 34000 Montpellier","lat":43.6086059,"lng":3.8733463,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:06:00Z"},{"nom":"Broc Café","cuisine":"Brasserie","quartier":null,"adresse":"2 Boulevard Henri IV, 34000 Montpellier","lat":43.6126768,"lng":3.8727868,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:07:00Z"},{"nom":"Le Bistrok","cuisine":null,"quartier":"Écusson","adresse":"47 Rue de l'Aiguillerie, 34000 Montpellier","lat":43.6121015,"lng":3.8791063,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:08:00Z"},{"nom":"Restaurant du Petit Jardin","cuisine":"Français","quartier":"Écusson","adresse":"20 Rue Jean-Jacques Rousseau, 34000 Montpellier","lat":43.6122,"lng":3.8733694,"note_google":4.3,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:09:00Z"},{"nom":"YUKIMI","cuisine":"Japonais","quartier":"Port Marianne","adresse":"Rue de Galata, 34000 Montpellier","lat":43.6004839,"lng":3.9008147,"note_google":4.5,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:10:00Z"}];
+  const A_TESTER_GOOGLE = [{"nom":"Restaurant Géorgien - TIFLIS","nb_avis_google":433,"cuisine":"Géorgien","quartier":null,"adresse":"2 Place de Strasbourg, 34000 Montpellier","lat":43.60332,"lng":3.880008,"note_google":5,"a_tester_note":"Liste Google Maps d'Enola · Fermé temporairement d'après Google (26/11/2026)","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:00:00Z"},{"nom":"Sebiche Smash Burgers","nb_avis_google":1109,"cuisine":"Burger","quartier":null,"adresse":"23 Rue du Faubourg de la Saunerie, 34000 Montpellier","lat":43.6055017,"lng":3.8754049,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:01:00Z"},{"nom":"FRICACCIA : Italian Street Food","nb_avis_google":1192,"cuisine":"Italien","quartier":"Écusson","adresse":"16 Rue des Étuves, 34000 Montpellier","lat":43.6075747,"lng":3.8776894,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:02:00Z"},{"nom":"BERLINPINPIN Kebab Doner","nb_avis_google":1187,"cuisine":"Kebab","quartier":"Gambetta","adresse":"28 Cours Gambetta, 34000 Montpellier","lat":43.6071866,"lng":3.8710941,"note_google":4.6,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:03:00Z"},{"nom":"Le Bloléquin Restaurant Ivoirien","nb_avis_google":423,"cuisine":"Africain","quartier":"Écusson","adresse":"35 Rue Saint-Guilhem, 34000 Montpellier","lat":43.6088565,"lng":3.8740666,"note_google":4.6,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:04:00Z"},{"nom":"Restaurant ASA","nb_avis_google":239,"cuisine":null,"quartier":"Arceaux","adresse":"6 Boulevard des Arceaux, 34000 Montpellier","lat":43.6118723,"lng":3.8660545,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:05:00Z"},{"nom":"NITO GELATO","nb_avis_google":309,"cuisine":"Glacier","quartier":"Écusson","adresse":"47 Rue Saint-Guilhem, 34000 Montpellier","lat":43.6086059,"lng":3.8733463,"note_google":4.9,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:06:00Z"},{"nom":"Broc Café","nb_avis_google":12924,"cuisine":"Brasserie","quartier":null,"adresse":"2 Boulevard Henri IV, 34000 Montpellier","lat":43.6126768,"lng":3.8727868,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:07:00Z"},{"nom":"Le Bistrok","nb_avis_google":951,"cuisine":null,"quartier":"Écusson","adresse":"47 Rue de l'Aiguillerie, 34000 Montpellier","lat":43.6121015,"lng":3.8791063,"note_google":4.8,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:08:00Z"},{"nom":"Restaurant du Petit Jardin","nb_avis_google":2023,"cuisine":"Français","quartier":"Écusson","adresse":"20 Rue Jean-Jacques Rousseau, 34000 Montpellier","lat":43.6122,"lng":3.8733694,"note_google":4.3,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:09:00Z"},{"nom":"YUKIMI","nb_avis_google":5945,"cuisine":"Japonais","quartier":"Port Marianne","adresse":"Rue de Galata, 34000 Montpellier","lat":43.6004839,"lng":3.9008147,"note_google":4.5,"a_tester_note":"Liste Google Maps d'Enola","photo":null,"cree_par":"enola","cree_le":"2026-11-26T12:10:00Z"}];
 
   function exemple() {
     const r = (id, nom, cuisine, quartier, adresse, lat, lng, ng, pourquoi) => ({ id, nom, cuisine, quartier, adresse, lat, lng, note_google: ng, a_tester_note: pourquoi || null, photo: null, cree_par: 'aurelien', cree_le: '2026-11-0' + id.slice(-1) + 'T12:00:00Z' });
-    const n = (a, e, p, d, b, en, q, pr) => { const o = { accueil: a, entree: e, plat: p, dessert: d, boisson: b, environnement: en, qualite_prix: q, proprete: pr }; Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; }); return o; };
+    const n = (a, e, p, d, b, en, q, pr) => { const o = { accueil: a, entree: e, plat: p, dessert: d, boisson: b, environnement: en, qualite_prix: q, proprete: pr }; Object.keys(o).forEach((k) => { if (o[k] != null) o[k] = o[k] / 2; }); Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; }); return o; };
     return {
       restos: [
         r('demo-r1', 'Chez Paulette (exemple)', 'Bistrot', 'Écusson', 'Adresse fictive, Écusson', 43.6118, 3.8762, 4.6),
