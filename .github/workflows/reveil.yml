@@ -1,0 +1,36 @@
+# Réveille la base Supabase chaque matin pour éviter la mise en pause du projet gratuit.
+# Le 1er du mois, met aussi à jour derniere-activite.txt : GitHub arrête les tâches
+# programmées d'un dépôt public resté 60 jours sans modification.
+name: Réveil de la base
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+      timezone: 'Europe/Paris'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Réveiller Supabase
+        run: |
+          curl --fail --silent --show-error -X POST \
+            "https://fhrxfppjwyilleiqbdrq.supabase.co/rest/v1/rpc/reveil" \
+            -H "apikey: sb_publishable_q-EYUl4B01ulMlobLhk3QQ_XXmV8dtY" \
+            -H "Content-Type: application/json" -d '{}'
+
+      - name: Garder la tâche active (1er du mois, ou lancement à la main)
+        run: |
+          if [ "$(TZ=Europe/Paris date +%d)" != "01" ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then exit 0; fi
+          git clone --depth 1 "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" depot
+          cd depot
+          date -u +%Y-%m-%dT%H:%MZ > derniere-activite.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add derniere-activite.txt
+          git commit -m "Activité mensuelle (garde le réveil actif)" || exit 0
+          git push
